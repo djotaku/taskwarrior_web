@@ -4,7 +4,7 @@
 
 ## Why this repo?
 
-Taskwarrior_web is meant for use by one user to be able to access, create, modify, and complete their tasks from the web.
+Taskwarrior_web is meant for use by one user to be able to access, create, modify, and complete their tasks from the web. Then it can be synced back to the user's computer running taskwarrior.
 
 ## Instructions for taskwarrior_web using taskwarrior 3.x
 
