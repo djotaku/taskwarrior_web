@@ -167,3 +167,9 @@ If you have the container running, and you need to regenerate the certificates o
   ```
 
 Then copy the client and ca certs to your computer.
+
+# AI Usage in Development
+
+All code and releases through 16 April were 100% created by me. No AI usage. 
+
+- Commit to fix bug where dates would disappear when marking a task completed - AI assisted coding to find the bug and place it in the code. (17 Dec 2026)
