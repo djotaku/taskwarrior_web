@@ -1,5 +1,4 @@
-<div class="table-container">
-    <table class="table is-striped sortable" id="task_table">
+<table class="table is-striped sortable" id="task_table">
         <thead>
         <th> Task</th>
         <th> Project</th>
@@ -29,11 +28,11 @@
                 </td>
                 <td>
                     {% if tab == "completed" %}
-                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table"
+                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}"> Change Status to Incomplete
                     </button>
                     {% else %}
-                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table"
+                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}"> Mark Completed
                     </button>
                     {% endif %}
@@ -41,5 +40,4 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
-</div>
+</table>
