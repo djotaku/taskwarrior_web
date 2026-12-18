@@ -22,6 +22,8 @@
 {% block content %}
 {% endblock %}
     <script>
+        document.addEventListener('htmx:afterSwap', flask_moment_render_all);
+
         // not sure why, but this needs to be at the bottom, not in the head.
         const tabHandler = (event, button) => {
             // remove the previously active tab first
