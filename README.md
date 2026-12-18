@@ -173,3 +173,4 @@ Then copy the client and ca certs to your computer.
 All code and releases through 16 April were 100% created by me. No AI usage. 
 
 - Commit to fix bug where dates would disappear when marking a task completed - AI assisted coding to find the bug and place it in the code. (17 Dec 2026)
+- Commit to add column sorting - AI assisted coding (17 Dec 2026)
