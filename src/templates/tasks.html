@@ -16,7 +16,7 @@
                 </ul>
             </div>
             <div class="table-container" id="task_table_container">
-                {{ render_partial('partials/task_table.html', tasks=tasks, tab=tab) }}
+                {{ render_partial('partials/task_table.html', tasks=tasks, tab=tab, sort_by=sort_by, sort_dir=sort_dir) }}
             </div>
         </div>
     </section>

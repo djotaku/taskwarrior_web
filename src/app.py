@@ -149,72 +149,87 @@ def tasks():
 
     starting_tasks = task.task_list_pending(None)
     return render_template(
-        "tasks.html", tasks=starting_tasks, form=form, tab="all-incomplete"
+        "tasks.html",
+        tasks=starting_tasks,
+        form=form,
+        tab="all-incomplete",
+        sort_by=None,
+        sort_dir=None,
+    )
+
+
+def _render_task_table(tab: str, tasks_list: list):
+    """Apply query-string sorting and render the task table partial."""
+    raw_sort_by = request.args.get("sort_by")
+    sort_by = raw_sort_by if raw_sort_by in {"task", "project", "due_date"} else None
+    raw_sort_dir = request.args.get("sort_dir")
+    sort_dir = (
+        (raw_sort_dir if raw_sort_dir in {"asc", "desc"} else "asc")
+        if sort_by is not None
+        else None
+    )
+    sorted_tasks = task.sort_tasks(tasks_list, sort_by, sort_dir)
+    return render_template(
+        "partials/task_table.html",
+        tasks=sorted_tasks,
+        tab=tab,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
     )
 
 
 @app.route("/overdue", methods=["GET", "POST"])
 @login_required
 def overdue():
-    if request.args:
-        task.mark_task_completed(request.args["task_id"])
+    if task_id := request.args.get("task_id"):
+        task.mark_task_completed(task_id)
     overdue_tasks = task.task_list_overdue()
-    return render_template(
-        "partials/task_table.html", tasks=overdue_tasks, tab="overdue"
-    )
+    return _render_task_table("overdue", overdue_tasks)
 
 
 @app.route("/due-today", methods=["GET", "POST"])
 @login_required
 def due_today():
     """The tasks that have a due date of today."""
-    if request.args:
-        task.mark_task_completed(request.args["task_id"])
+    if task_id := request.args.get("task_id"):
+        task.mark_task_completed(task_id)
     today = datetime.now()
     timezone = pytz.timezone("America/New_York")
     today = timezone.localize(today)
     today_tasks = task.task_list_pending(today)
-    return render_template(
-        "partials/task_table.html", tasks=today_tasks, tab="due-today"
-    )
+    return _render_task_table("due-today", today_tasks)
 
 
 @app.route("/due-this-month", methods=["GET", "POST"])
 @login_required
 def due_this_month():
-    if request.args:
-        task.mark_task_completed(request.args["task_id"])
+    if task_id := request.args.get("task_id"):
+        task.mark_task_completed(task_id)
     today = datetime.now()
     timezone = pytz.timezone("America/New_York")
     today = timezone.localize(today)
     month_tasks = task.task_list_pending(
         today - timedelta(today.day), today + timedelta(find_end(today, "month"))
     )
-    return render_template(
-        "partials/task_table.html", tasks=month_tasks, tab="due-this-month"
-    )
+    return _render_task_table("due-this-month", month_tasks)
 
 
 @app.route("/all-incomplete", methods=["GET", "POST"])
 @login_required
 def all_incomplete():
-    if request.args:
-        task.mark_task_completed(request.args["task_id"])
+    if task_id := request.args.get("task_id"):
+        task.mark_task_completed(task_id)
     all_incomplete_tasks = task.task_list_pending(None)
-    return render_template(
-        "partials/task_table.html", tasks=all_incomplete_tasks, tab="all-incomplete"
-    )
+    return _render_task_table("all-incomplete", all_incomplete_tasks)
 
 
 @app.route("/completed", methods=["GET", "POST"])
 @login_required
 def completed():
-    if request.args:
-        task.mark_task_incomplete(request.args["task_id"])
+    if task_id := request.args.get("task_id"):
+        task.mark_task_incomplete(task_id)
     completed_tasks = task.task_list_completed()
-    return render_template(
-        "partials/task_table.html", tasks=completed_tasks, tab="completed"
-    )
+    return _render_task_table("completed", completed_tasks)
 
 
 if __name__ == "__main__":
