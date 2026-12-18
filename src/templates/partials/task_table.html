@@ -1,9 +1,34 @@
-<table class="table is-striped sortable" id="task_table">
+{% set sort_by = sort_by | default(None) %}
+{% set sort_dir = sort_dir | default(None) %}
+{% macro sort_header(col_key, label, tab, sort_by, sort_dir) %}
+    {% set next_dir = "desc" if (sort_by == col_key and sort_dir == "asc") else "asc" %}
+    <th>
+        <button
+            type="button"
+            class="button is-small {{ 'is-primary' if sort_by == col_key else 'is-light' }}"
+            hx-trigger="click"
+            hx-target="#task_table_container"
+            hx-get="/{{ tab }}?sort_by={{ col_key }}&sort_dir={{ next_dir }}"
+        >
+            {{ label }}
+            {% if sort_by == col_key %}
+                {{ "▲" if sort_dir == "asc" else "▼" }}
+            {% else %}
+                ↕
+            {% endif %}
+        </button>
+    </th>
+{% endmacro %}
+<table class="table is-striped" id="task_table">
         <thead>
-        <th> Task</th>
-        <th> Project</th>
-        <th> Tags</th>
-        <th> Due Date</th>
+        <tr>
+            {{ sort_header("task", "Task", tab, sort_by, sort_dir) }}
+            {{ sort_header("project", "Project", tab, sort_by, sort_dir) }}
+            <th>Tags</th>
+            {{ sort_header("due_date", "Due Date", tab, sort_by, sort_dir) }}
+            <th></th>
+            <th></th>
+        </tr>
         </thead>
         <tbody>
         {% for task in tasks %}
@@ -29,11 +54,11 @@
                 <td>
                     {% if tab == "completed" %}
                     <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
-                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}"> Change Status to Incomplete
+                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{% if sort_by %}&sort_by={{ sort_by }}&sort_dir={{ sort_dir }}{% endif %}"> Change Status to Incomplete
                     </button>
                     {% else %}
                     <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
-                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}"> Mark Completed
+                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{% if sort_by %}&sort_by={{ sort_by }}&sort_dir={{ sort_dir }}{% endif %}"> Mark Completed
                     </button>
                     {% endif %}
                 </td>

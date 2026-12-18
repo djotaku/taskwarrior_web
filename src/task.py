@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import re
 from taskchampion import Replica, Status, Operations, Tag
 import uuid
 
@@ -127,3 +128,56 @@ def modify_task(
         this_tag = Tag(tag)
         task_to_modify.add_tag(this_tag, operations)
     replica.commit_operations(operations)
+
+
+def _alphanumeric_key(value: str) -> list[tuple[int, int | str]]:
+    """Split a string into comparable text and numeric segments for natural sorting."""
+    parts = re.split(r"(\d+)", value.casefold())
+    return [(0, int(part)) if part.isdigit() else (1, part) for part in parts if part]
+
+
+def _due_key(due: datetime) -> datetime:
+    """Normalize a due datetime to UTC for consistent chronological comparison."""
+    if due.tzinfo is None:
+        return due.replace(tzinfo=timezone.utc)
+    return due.astimezone(timezone.utc)
+
+
+def sort_tasks(tasks: list, sort_by: str | None, sort_dir: str | None = "asc") -> list:
+    """Sort tasks by 'task', 'project', or 'due_date' in 'asc' or 'desc' order."""
+    if sort_by not in {"task", "project", "due_date"}:
+        return list(tasks)
+
+    reverse = sort_dir == "desc"
+
+    if sort_by == "task":
+        return sorted(
+            tasks,
+            key=lambda t: _alphanumeric_key(t.get_description() or ""),
+            reverse=reverse,
+        )
+
+    if sort_by == "project":
+        with_project = [(t, proj) for t in tasks if (proj := t.get_value("project"))]
+        without_project = [t for t in tasks if not t.get_value("project")]
+        sorted_with = [
+            t
+            for t, _ in sorted(
+                with_project,
+                key=lambda item: _alphanumeric_key(item[1]),
+                reverse=reverse,
+            )
+        ]
+        return sorted_with + without_project
+
+    with_due = [(t, due) for t in tasks if (due := t.get_due()) is not None]
+    without_due = [t for t in tasks if t.get_due() is None]
+    sorted_with = [
+        t
+        for t, _ in sorted(
+            with_due,
+            key=lambda item: _due_key(item[1]),
+            reverse=reverse,
+        )
+    ]
+    return sorted_with + without_due
