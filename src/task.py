@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
+import math
 import re
 from taskchampion import Replica, Status, Operations, Tag
 import uuid
 
 TASK_DIR = "/root/.task/"
+COMPLETED_PAGE_SIZE = 20
 
 def _new_replica() -> Replica:
     """Create a new Replica instance for the current thread."""
@@ -55,16 +57,59 @@ def task_list_overdue():
     return [task for task in filtered_tasks if task.get_due() < present]
 
 
-def task_list_completed():
-    """Return all completed tasks"""
+def _parse_task_data_due(raw_due: str | None) -> datetime | None:
+    """Parse a TaskData 'due' property value into a UTC datetime."""
+    if not raw_due:
+        return None
+    try:
+        return datetime.fromtimestamp(int(raw_due), tz=timezone.utc)
+    except ValueError:
+        try:
+            parsed = datetime.fromisoformat(raw_due.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return _due_key(parsed)
+
+
+def task_list_completed(
+    page: int = 1,
+    page_size: int = COMPLETED_PAGE_SIZE,
+    sort_by: str | None = None,
+    sort_dir: str | None = "asc",
+) -> tuple[list, int, int]:
+    """Return a single page of completed tasks, total count, and clamped page."""
     replica = _new_replica()
+    completed_entries = []
+    for task_uuid in replica.all_task_uuids():
+        task_data = replica.get_task_data(task_uuid)
+        if task_data is not None and task_data.get("status") == "completed":
+            completed_entries.append((task_uuid, task_data))
+
+    total_count = len(completed_entries)
+    if total_count == 0:
+        return [], 0, 1
+
+    sorted_entries = _sort_entries(
+        completed_entries,
+        sort_by,
+        sort_dir,
+        get_description=lambda entry: entry[1].get("description"),
+        get_project=lambda entry: entry[1].get("project"),
+        get_due=lambda entry: _parse_task_data_due(entry[1].get("due")),
+    )
+
+    effective_page_size = max(1, page_size)
+    total_pages = math.ceil(total_count / effective_page_size)
+    clamped_page = max(1, min(page, total_pages))
+    start = (clamped_page - 1) * effective_page_size
+    end = start + effective_page_size
+
     tasks = []
-    task_dict = replica.all_tasks()
-    for uuid in task_dict.keys():
-        task = replica.get_task(uuid)
-        if task.get_status () == Status.Completed:
-            tasks.append(task)
-    return tasks
+    for task_uuid, _ in sorted_entries[start:end]:
+        loaded_task = replica.get_task(task_uuid)
+        if loaded_task is not None:
+            tasks.append(loaded_task)
+    return tasks, total_count, clamped_page
 
 
 def mark_task_completed(task_uuid: str):
@@ -143,41 +188,60 @@ def _due_key(due: datetime) -> datetime:
     return due.astimezone(timezone.utc)
 
 
-def sort_tasks(tasks: list, sort_by: str | None, sort_dir: str | None = "asc") -> list:
-    """Sort tasks by 'task', 'project', or 'due_date' in 'asc' or 'desc' order."""
+def _sort_entries(
+    entries: list,
+    sort_by: str | None,
+    sort_dir: str | None,
+    get_description,
+    get_project,
+    get_due,
+) -> list:
+    """Sort task-like entries by 'task', 'project', or 'due_date' in 'asc' or 'desc' order."""
     if sort_by not in {"task", "project", "due_date"}:
-        return list(tasks)
+        return list(entries)
 
     reverse = sort_dir == "desc"
 
     if sort_by == "task":
         return sorted(
-            tasks,
-            key=lambda t: _alphanumeric_key(t.get_description() or ""),
+            entries,
+            key=lambda item: _alphanumeric_key(get_description(item) or ""),
             reverse=reverse,
         )
 
     if sort_by == "project":
-        with_project = [(t, proj) for t in tasks if (proj := t.get_value("project"))]
-        without_project = [t for t in tasks if not t.get_value("project")]
+        with_project = [(item, proj) for item in entries if (proj := get_project(item))]
+        without_project = [item for item in entries if not get_project(item)]
         sorted_with = [
-            t
-            for t, _ in sorted(
+            item
+            for item, _ in sorted(
                 with_project,
-                key=lambda item: _alphanumeric_key(item[1]),
+                key=lambda pair: _alphanumeric_key(pair[1]),
                 reverse=reverse,
             )
         ]
         return sorted_with + without_project
 
-    with_due = [(t, due) for t in tasks if (due := t.get_due()) is not None]
-    without_due = [t for t in tasks if t.get_due() is None]
+    with_due = [(item, due) for item in entries if (due := get_due(item)) is not None]
+    without_due = [item for item in entries if get_due(item) is None]
     sorted_with = [
-        t
-        for t, _ in sorted(
+        item
+        for item, _ in sorted(
             with_due,
-            key=lambda item: _due_key(item[1]),
+            key=lambda pair: _due_key(pair[1]),
             reverse=reverse,
         )
     ]
     return sorted_with + without_due
+
+
+def sort_tasks(tasks: list, sort_by: str | None, sort_dir: str | None = "asc") -> list:
+    """Sort tasks by 'task', 'project', or 'due_date' in 'asc' or 'desc' order."""
+    return _sort_entries(
+        tasks,
+        sort_by,
+        sort_dir,
+        get_description=lambda t: t.get_description(),
+        get_project=lambda t: t.get_value("project"),
+        get_due=lambda t: t.get_due(),
+    )
