@@ -1,4 +1,5 @@
 from datetime import datetime
+import math
 import pytz
 
 from flask import Flask
@@ -148,8 +149,8 @@ def tasks():
     )
 
 
-def _render_task_table(tab: str, tasks_list: list):
-    """Apply query-string sorting and render the task table partial."""
+def _get_sort_params() -> tuple[str | None, str | None]:
+    """Parse and validate sorting parameters from the request query string."""
     raw_sort_by = request.args.get("sort_by")
     sort_by = raw_sort_by if raw_sort_by in {"task", "project", "due_date"} else None
     raw_sort_dir = request.args.get("sort_dir")
@@ -158,6 +159,21 @@ def _render_task_table(tab: str, tasks_list: list):
         if sort_by is not None
         else None
     )
+    return sort_by, sort_dir
+
+
+def _parse_page_param() -> int:
+    """Parse the requested page number from the query string, defaulting to 1."""
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        return 1
+    return max(1, page)
+
+
+def _render_task_table(tab: str, tasks_list: list):
+    """Apply query-string sorting and render the task table partial."""
+    sort_by, sort_dir = _get_sort_params()
     sorted_tasks = task.sort_tasks(tasks_list, sort_by, sort_dir)
     return render_template(
         "partials/task_table.html",
@@ -215,8 +231,26 @@ def all_incomplete():
 def completed():
     if task_id := request.args.get("task_id"):
         task.mark_task_incomplete(task_id)
-    completed_tasks = task.task_list_completed()
-    return _render_task_table("completed", completed_tasks)
+    sort_by, sort_dir = _get_sort_params()
+    page = _parse_page_param()
+    page_size = task.COMPLETED_PAGE_SIZE
+    completed_tasks, total_count, current_page = task.task_list_completed(
+        page=page,
+        page_size=page_size,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+    )
+    total_pages = max(1, math.ceil(total_count / page_size))
+    return render_template(
+        "partials/task_table.html",
+        tasks=completed_tasks,
+        tab="completed",
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=current_page,
+        total_pages=total_pages,
+        total_count=total_count,
+    )
 
 
 if __name__ == "__main__":

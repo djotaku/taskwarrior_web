@@ -1,5 +1,9 @@
 {% set sort_by = sort_by | default(None) %}
 {% set sort_dir = sort_dir | default(None) %}
+{% set page = page | default(1) %}
+{% set total_pages = total_pages | default(1) %}
+{% set total_count = total_count | default(tasks | length) %}
+{% set sort_query = "&sort_by=" ~ sort_by ~ "&sort_dir=" ~ sort_dir if sort_by else "" %}
 {% macro sort_header(col_key, label, tab, sort_by, sort_dir) %}
     {% set next_dir = "desc" if (sort_by == col_key and sort_dir == "asc") else "asc" %}
     <th>
@@ -54,11 +58,11 @@
                 <td>
                     {% if tab == "completed" %}
                     <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
-                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{% if sort_by %}&sort_by={{ sort_by }}&sort_dir={{ sort_dir }}{% endif %}"> Change Status to Incomplete
+                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}&page={{ page }}{{ sort_query }}"> Change Status to Incomplete
                     </button>
                     {% else %}
                     <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
-                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{% if sort_by %}&sort_by={{ sort_by }}&sort_dir={{ sort_dir }}{% endif %}"> Mark Completed
+                            hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{{ sort_query }}"> Mark Completed
                     </button>
                     {% endif %}
                 </td>
@@ -66,3 +70,50 @@
         {% endfor %}
         </tbody>
 </table>
+{% if tab == "completed" and total_pages > 1 %}
+<nav class="is-flex is-justify-content-center is-align-items-center mt-4" role="navigation" aria-label="Completed tasks pagination">
+    <div class="buttons has-addons mb-0">
+        <button
+            type="button"
+            class="button is-small"
+            hx-trigger="click"
+            hx-target="#task_table_container"
+            hx-get="/completed?page=1{{ sort_query }}"
+            {% if page <= 1 %}disabled{% endif %}
+        >
+            First
+        </button>
+        <button
+            type="button"
+            class="button is-small"
+            hx-trigger="click"
+            hx-target="#task_table_container"
+            hx-get="/completed?page={{ page - 1 }}{{ sort_query }}"
+            {% if page <= 1 %}disabled{% endif %}
+        >
+            Previous
+        </button>
+        <span class="button is-small is-static">Page {{ page }} of {{ total_pages }} ({{ total_count }} total)</span>
+        <button
+            type="button"
+            class="button is-small"
+            hx-trigger="click"
+            hx-target="#task_table_container"
+            hx-get="/completed?page={{ page + 1 }}{{ sort_query }}"
+            {% if page >= total_pages %}disabled{% endif %}
+        >
+            Next
+        </button>
+        <button
+            type="button"
+            class="button is-small"
+            hx-trigger="click"
+            hx-target="#task_table_container"
+            hx-get="/completed?page={{ total_pages }}{{ sort_query }}"
+            {% if page >= total_pages %}disabled{% endif %}
+        >
+            Last
+        </button>
+    </div>
+</nav>
+{% endif %}
