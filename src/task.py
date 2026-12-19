@@ -1,8 +1,9 @@
-from datetime import datetime, timedelta, timezone
 import math
 import re
-from taskchampion import Replica, Status, Operations, Tag
 import uuid
+from datetime import datetime, timedelta, timezone
+
+from taskchampion import Operations, Replica, Status, Tag
 
 TASK_DIR = "/root/.task/"
 COMPLETED_PAGE_SIZE = 20
@@ -17,9 +18,9 @@ def task_list_pending(due_date_start: datetime, due_date_end: datetime | None = 
     replica = _new_replica()
     tasks = []
     task_dict = replica.all_tasks()
-    for uuid_ in task_dict.keys():
+    for uuid_ in task_dict:
         task = replica.get_task(uuid_)
-        if task.get_status () == Status.Pending:
+        if task.get_status () == Status.Pending:  # ty:ignore[unresolved-attribute]
             tasks.append(task)
     filtered_tasks = [
         task for task in tasks if task.get_due() is not None
@@ -46,7 +47,7 @@ def task_list_overdue():
     replica = _new_replica()
     tasks = []
     task_dict = replica.all_tasks()
-    for uuid in task_dict.keys():
+    for uuid in task_dict:
         task = replica.get_task(uuid)
         if task.get_status () == Status.Pending:
             tasks.append(task)
