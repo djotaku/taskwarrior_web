@@ -193,13 +193,14 @@ def due_today():
 @app.route("/due-this-month", methods=["GET", "POST"])
 @login_required
 def due_this_month():
-    if task_id := request.args.get("task_id"):
+  if task_id := request.args.get("task_id"):
         task.mark_task_completed(task_id)
     today = datetime.now()
     timezone = pytz.timezone("America/New_York")
     today = timezone.localize(today)
-    month_start, next_month_start = month_bounds(today)
-    month_tasks = task.task_list_pending(month_start, next_month_start)
+    month_tasks = task.task_list_pending(
+        today - timedelta(today.day), today + timedelta(find_end(today, "month"))
+    )
     return _render_task_table("due-this-month", month_tasks)
 
 
