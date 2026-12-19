@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 import pytz
 
 from flask import Flask
@@ -9,6 +9,7 @@ from flask import redirect
 from flask_login import LoginManager, login_required, login_user, UserMixin
 import jinja_partials
 import task
+from date_ranges import month_bounds
 import json
 from flask_wtf import FlaskForm
 from wtforms import (
@@ -52,17 +53,6 @@ jinja_partials.register_extensions(app)
 login_manager = LoginManager()
 login_manager.login_view = "login"
 login_manager.init_app(app)
-
-
-def find_end(date: datetime, date_range: str) -> int:
-    """Find difference to end of the month."""
-    if date_range == "month":
-        if date.day in [1, 3, 5, 7, 8, 10, 12]:
-            return 31 - date.day
-        elif date.day == 2:
-            return 28 - date.day
-        else:
-            return 30 - date.day
 
 
 @login_manager.user_loader
@@ -205,12 +195,9 @@ def due_today():
 def due_this_month():
     if task_id := request.args.get("task_id"):
         task.mark_task_completed(task_id)
-    today = datetime.now()
-    timezone = pytz.timezone("America/New_York")
-    today = timezone.localize(today)
-    month_tasks = task.task_list_pending(
-        today - timedelta(today.day), today + timedelta(find_end(today, "month"))
-    )
+    today = datetime.now(pytz.timezone("America/New_York"))
+    month_start, next_month_start = month_bounds(today)
+    month_tasks = task.task_list_pending(month_start, next_month_start)
     return _render_task_table("due-this-month", month_tasks)
 
 
