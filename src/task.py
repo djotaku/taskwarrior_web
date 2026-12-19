@@ -26,7 +26,7 @@ def task_list_pending(due_date_start: datetime, due_date_end: datetime | None = 
         return [
             task
             for task in filtered_tasks
-            if due_date_start <= task.get_due() <= due_date_end
+            if due_date_start <= task.get_due() < due_date_end
         ]
     elif due_date_start:
         return [
