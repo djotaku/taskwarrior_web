@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name="taskwarrior_web"
-version="2.0"
+version="2.8"
 dependencies=[
     "flask>=3.1.3",
     "jinja-partials>=0.3.1",
