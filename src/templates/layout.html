@@ -85,6 +85,21 @@
             }
         });
 
+        const tabIdToValue = {
+            overdueTab: 'overdue',
+            todayTab: 'due-today',
+            monthTab: 'due-this-month',
+            incompleteTab: 'all-incomplete',
+            completedTab: 'completed',
+        };
+        const tabValueToId = {
+            overdue: 'overdueTab',
+            'due-today': 'todayTab',
+            'due-this-month': 'monthTab',
+            'all-incomplete': 'incompleteTab',
+            completed: 'completedTab',
+        };
+
         // not sure why, but this needs to be at the bottom, not in the head.
         const tabHandler = (event, button) => {
             // remove the previously active tab first
@@ -92,6 +107,10 @@
             activeTabs.forEach(removeActive);
             // make the new tab active
             button.classList.add('is-active');
+            const mobileTabSelect = document.getElementById('mobileTabSelect');
+            if (mobileTabSelect && tabIdToValue[button.id]) {
+                mobileTabSelect.value = tabIdToValue[button.id];
+            }
         };
 
         function removeActive(item) {
@@ -104,6 +123,16 @@
                 btn.addEventListener('click', (event) => tabHandler(event, btn));
             }
         });
+
+        const mobileTabSelect = document.getElementById('mobileTabSelect');
+        if (mobileTabSelect) {
+            mobileTabSelect.addEventListener('change', (event) => {
+                const targetBtn = document.getElementById(tabValueToId[mobileTabSelect.value]);
+                if (targetBtn) {
+                    tabHandler(event, targetBtn);
+                }
+            });
+        }
     </script>
 </body>
 </html>

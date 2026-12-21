@@ -3,7 +3,26 @@
 {% block content %}
     <section class="section">
         <div class="container">
-            <div class="tabs is-toggle is-toggle-rounded task-tabs">
+            <div class="mobile-tab-selector is-hidden-tablet mb-3">
+                <label class="label is-small mb-1" for="mobileTabSelect">Category</label>
+                <div class="select is-fullwidth is-rounded">
+                    <select
+                        id="mobileTabSelect"
+                        name="tab"
+                        hx-get="/tasks/tab"
+                        hx-trigger="change"
+                        hx-target="#task_table_container"
+                        aria-label="Task category"
+                    >
+                        <option value="overdue" {% if tab == "overdue" %}selected{% endif %}>Overdue</option>
+                        <option value="due-today" {% if tab == "due-today" %}selected{% endif %}>Due Today</option>
+                        <option value="due-this-month" {% if tab == "due-this-month" %}selected{% endif %}>Due This Month</option>
+                        <option value="all-incomplete" {% if tab == "all-incomplete" %}selected{% endif %}>All Incomplete Tasks</option>
+                        <option value="completed" {% if tab == "completed" %}selected{% endif %}>Completed Tasks</option>
+                    </select>
+                </div>
+            </div>
+            <div class="tabs is-toggle is-toggle-rounded task-tabs is-hidden-mobile">
                 <ul>
                     <li id="overdueTab"><a hx-trigger="click" hx-target="#task_table_container" hx-get="/overdue">Overdue</a></li>
                     <li id="todayTab"><a hx-trigger="click" hx-target="#task_table_container" hx-get="/due-today">Due Today</a></li>

@@ -114,6 +114,10 @@ class ResponsiveLayoutTests(unittest.TestCase):
         self.assertIn("min-height: 44px;", css)
         self.assertIn("font-size: 1rem;", css)
         self.assertIn("min-width: 0;", css)
+        self.assertIn(".hero .title:not(.is-spaced) + .subtitle", css)
+        self.assertIn("margin-top: 0;", css)
+        self.assertIn("text-align: center;", css)
+        self.assertIn(".mobile-tab-selector", css)
 
     def test_tasks_page_renders_responsive_classes_and_data_labels(self):
         with patch.object(
@@ -123,7 +127,18 @@ class ResponsiveLayoutTests(unittest.TestCase):
 
         html = resp.get_data(as_text=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertIn("task-tabs", html)
+        self.assertIn("mobile-tab-selector is-hidden-tablet", html)
+        self.assertIn('id="mobileTabSelect"', html)
+        self.assertIn('hx-get="/tasks/tab"', html)
+        self.assertIn("task-tabs is-hidden-mobile", html)
+        for option_value in (
+            "overdue",
+            "due-today",
+            "due-this-month",
+            "all-incomplete",
+            "completed",
+        ):
+            self.assertIn(f'value="{option_value}"', html)
         self.assertIn("task-toolbar", html)
         self.assertIn("is-hidden-tablet", html)
         self.assertIn("mobile-sort-bar", html)
@@ -133,6 +148,30 @@ class ResponsiveLayoutTests(unittest.TestCase):
         self.assertIn('data-label="Due Date"', html)
         self.assertIn("task-action-cell", html)
         self.assertIn("task-status-btn", html)
+
+    def test_mobile_tab_endpoint_renders_selected_tab(self):
+        with patch.object(
+            web_app.task, "task_list_pending", return_value=[self.sample_task]
+        ):
+            r_month = self.client.get("/tasks/tab?tab=due-this-month")
+            r_invalid = self.client.get("/tasks/tab?tab=invalid")
+
+        self.assertEqual(r_month.status_code, 200)
+        self.assertIn('hx-get="/due-this-month?', r_month.get_data(as_text=True))
+        self.assertEqual(r_invalid.status_code, 200)
+        self.assertIn('hx-get="/all-incomplete?', r_invalid.get_data(as_text=True))
+
+        with patch.object(
+            web_app.task,
+            "task_list_completed",
+            return_value=([self.sample_task], 1, 1),
+        ):
+            r_completed = self.client.get("/tasks/tab?tab=completed")
+
+        self.assertEqual(r_completed.status_code, 200)
+        self.assertIn(
+            "Change Status to Incomplete", r_completed.get_data(as_text=True)
+        )
 
     def test_new_row_renders_data_labels_and_action_cell_class(self):
         resp = self.client.get("/tasks/new-row?tab=all-incomplete&page=1")

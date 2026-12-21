@@ -225,6 +225,13 @@ def tasks():
     )
 
 
+@app.route("/tasks/tab", methods=["GET"])
+@login_required
+def tasks_by_tab():
+    """Render the task table partial for the tab selected in the mobile dropdown."""
+    return _render_tab_table(_get_tab_param())
+
+
 @app.route("/tasks/<task_uuid>/cell/<field>", methods=["GET"])
 @login_required
 def task_cell(task_uuid: str, field: str):
