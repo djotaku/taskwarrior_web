@@ -2,48 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Taskwarrior Web</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     {{ moment.include_moment() }}
-    <style>
-        .editable-cell {
-            padding: 0.25rem 0.5rem;
-            vertical-align: middle;
-        }
-        .editable-cell-trigger {
-            display: block;
-            width: 100%;
-            min-height: 2rem;
-            padding: 0.35rem 0.5rem;
-            border: 1px solid transparent;
-            border-radius: 4px;
-            background: transparent;
-            color: inherit;
-            font: inherit;
-            text-align: left;
-            cursor: pointer;
-        }
-        .editable-cell-trigger:hover,
-        .editable-cell-trigger:focus {
-            background-color: #f5f5f5;
-            border-color: #dbdbdb;
-            outline: none;
-        }
-        .inline-edit-cell {
-            vertical-align: middle;
-        }
-        .inline-edit-form .field.has-addons {
-            margin-bottom: 0;
-        }
-        .new-task-row {
-            background-color: #effaf5 !important;
-        }
-        .new-task-row td {
-            vertical-align: middle;
-        }
-    </style>
 </head>
 <body>
 <section class="hero is-primary">
