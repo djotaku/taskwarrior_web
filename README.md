@@ -1,8 +1,12 @@
 # taskwarrior_web
 
+![desktop screenshot](https://github.com/djotaku/taskwarrior_web/blob/main/screenshots/v2_8_4.png)
+
 Taskwarrior_web is meant for use by one user to be able to access, create, modify, and complete their tasks from the web. Then it can be synced back to the user's computer running taskwarrior. 
 
 You could use it because you prefer a web interface vs the CLI or to be able to access your tasks from the web.
+
+![mobile screenshot](https://github.com/djotaku/taskwarrior_web/blob/main/screenshots/v2_8_4_mobile.png)
 
 **quick note on AI usage**: I am tracking at the bottom of this README file what changes are being made with AI. I started this repo 3 years ago and, until this month, had only ever coded by hand. I've recently made use of AI to get some wishlist items that I just didn't have time to code by hand. I understand if this taints the repo for you. You can go back to any commits from before Dec 2026 if that's what you need.
 
