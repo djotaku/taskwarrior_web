@@ -511,6 +511,120 @@ class InlineTaskRoutesTests(unittest.TestCase):
             )
         self.assertEqual(allowed.status_code, 200)
 
+    def test_csrf_time_limit_defaults_to_none_for_long_lived_tabs(self):
+        self.assertIsNone(web_app.app.config.get("WTF_CSRF_TIME_LIMIT"))
+
+    def test_htmx_responses_refresh_csrf_header_and_stale_csrf_returns_recovery_headers(
+        self,
+    ):
+        web_app.app.config["WTF_CSRF_ENABLED"] = True
+        new_row_resp = self.client.get(
+            "/tasks/new-row?tab=all-incomplete&page=1",
+            headers={"HX-Request": "true"},
+        )
+        self.assertEqual(new_row_resp.status_code, 200)
+        self.assertTrue(new_row_resp.headers.get("X-CSRFToken"))
+
+        with patch.object(web_app.task, "add_task", return_value="new-uuid"):
+            stale_create = self.client.post(
+                "/tasks/create",
+                data={"task": "Recovered task", "tab": "all-incomplete"},
+                headers={"HX-Request": "true", "X-CSRFToken": "stale-token"},
+            )
+        self.assertEqual(stale_create.status_code, 400)
+        self.assertEqual(stale_create.headers.get("X-CSRF-Error"), "true")
+        fresh_create_token = stale_create.headers.get("X-CSRFToken")
+        self.assertTrue(fresh_create_token)
+
+        with (
+            patch.object(web_app.task, "add_task", return_value="new-uuid") as mock_add,
+            patch.object(
+                web_app.task, "task_list_pending", return_value=[self.sample_task]
+            ),
+        ):
+            retry_create = self.client.post(
+                "/tasks/create",
+                data={"task": "Recovered task", "tab": "all-incomplete"},
+                headers={
+                    "HX-Request": "true",
+                    "X-CSRFToken": fresh_create_token,
+                    "X-CSRF-Retry": "1",
+                },
+            )
+        self.assertEqual(retry_create.status_code, 200)
+        mock_add.assert_called_once()
+
+        with patch.object(web_app.task, "mark_task_completed"):
+            stale_complete = self.client.post(
+                "/all-incomplete?task_id=uuid-1",
+                headers={"HX-Request": "true", "X-CSRFToken": "stale-token"},
+            )
+        self.assertEqual(stale_complete.status_code, 400)
+        self.assertEqual(stale_complete.headers.get("X-CSRF-Error"), "true")
+        fresh_complete_token = stale_complete.headers.get("X-CSRFToken")
+        self.assertTrue(fresh_complete_token)
+
+        with (
+            patch.object(web_app.task, "mark_task_completed") as mock_complete,
+            patch.object(web_app.task, "task_list_pending", return_value=[]),
+        ):
+            retry_complete = self.client.post(
+                "/all-incomplete?task_id=uuid-1",
+                headers={
+                    "HX-Request": "true",
+                    "X-CSRFToken": fresh_complete_token,
+                    "X-CSRF-Retry": "1",
+                },
+            )
+        self.assertEqual(retry_complete.status_code, 200)
+        mock_complete.assert_called_once_with("uuid-1")
+
+    def test_unauthorized_htmx_request_sets_hx_redirect(self):
+        web_app.app.config["LOGIN_DISABLED"] = False
+        web_app.app.config["WTF_CSRF_ENABLED"] = False
+        resp = self.client.post(
+            "/all-incomplete?task_id=uuid-1",
+            headers={"HX-Request": "true"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        hx_redirect = resp.headers.get("HX-Redirect", "")
+        self.assertIn("/login", hx_redirect)
+
+    def test_new_row_includes_hx_include_and_status_buttons_have_type_button(self):
+        new_row_html = self.client.get(
+            "/tasks/new-row?tab=all-incomplete&page=1"
+        ).get_data(as_text=True)
+        self.assertIn('hx-include="#new-task-row input"', new_row_html)
+
+        with patch.object(
+            web_app.task, "task_list_pending", return_value=[self.sample_task]
+        ):
+            tasks_html = self.client.get("/tasks").get_data(as_text=True)
+        self.assertIn(
+            '<button type="button" class="button is-blue task-status-btn"', tasks_html
+        )
+
+        with patch.object(
+            web_app.task,
+            "task_list_completed",
+            return_value=([self.sample_task], 1, 1),
+        ):
+            completed_html = self.client.get("/completed?page=1").get_data(as_text=True)
+        self.assertIn(
+            '<button type="button" class="button is-blue task-status-btn"',
+            completed_html,
+        )
+
+    def test_layout_contains_csrf_sync_and_retry_handlers(self):
+        with patch.object(
+            web_app.task, "task_list_pending", return_value=[self.sample_task]
+        ):
+            html = self.client.get("/tasks").get_data(as_text=True)
+        self.assertIn("htmx:afterRequest", html)
+        self.assertIn("htmx:responseError", html)
+        self.assertIn("X-CSRF-Error", html)
+        self.assertIn("X-CSRF-Retry", html)
+
 
 if __name__ == "__main__":
     unittest.main()

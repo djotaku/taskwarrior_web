@@ -74,11 +74,11 @@
                 {{ render_partial('partials/task_cell.html', task=task, field='due_date', tab=tab, page=page, sort_by=sort_by, sort_dir=sort_dir) }}
                 <td class="task-action-cell">
                     {% if tab == "completed" %}
-                    <button class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
+                    <button type="button" class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}&page={{ page }}{{ sort_query }}"> Change Status to Incomplete
                     </button>
                     {% else %}
-                    <button class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
+                    <button type="button" class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{{ sort_query }}"> Mark Completed
                     </button>
                     {% endif %}

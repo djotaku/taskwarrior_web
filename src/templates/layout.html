@@ -25,8 +25,25 @@
 {% block content %}
 {% endblock %}
     <script>
+        function updateCsrfMetaFromXhr(xhr) {
+            if (!xhr || !xhr.getResponseHeader) {
+                return null;
+            }
+            const freshToken = xhr.getResponseHeader('X-CSRFToken');
+            if (!freshToken) {
+                return null;
+            }
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            if (csrfMeta) {
+                csrfMeta.setAttribute('content', freshToken);
+            }
+            return freshToken;
+        }
+
         document.addEventListener('htmx:afterSwap', (event) => {
-            flask_moment_render_all();
+            if (typeof flask_moment_render_all === 'function') {
+                flask_moment_render_all();
+            }
             const elt = event.detail && event.detail.elt;
             const eltFocus = elt && elt.isConnected && elt.querySelector
                 ? elt.querySelector('.inline-edit-cell [autofocus], #new-task-row [autofocus]')
@@ -37,6 +54,54 @@
             const focusTarget = eltFocus || targetFocus;
             if (focusTarget) {
                 focusTarget.focus();
+            }
+        });
+
+        document.addEventListener('htmx:afterRequest', (event) => {
+            updateCsrfMetaFromXhr(event.detail && event.detail.xhr);
+        });
+
+        document.addEventListener('htmx:responseError', (event) => {
+            const detail = event.detail || {};
+            const xhr = detail.xhr;
+            const requestConfig = detail.requestConfig || {};
+            const headers = requestConfig.headers || {};
+            if (
+                xhr
+                && xhr.status === 400
+                && xhr.getResponseHeader('X-CSRF-Error') === 'true'
+                && headers['X-CSRF-Retry'] !== '1'
+            ) {
+                const freshToken = updateCsrfMetaFromXhr(xhr);
+                const elt = detail.elt;
+                const verb = requestConfig.verb;
+                const requestPath = (detail.pathInfo && detail.pathInfo.requestPath) || requestConfig.path;
+                if (freshToken && elt && elt.isConnected && verb && requestPath && typeof htmx !== 'undefined') {
+                    const ajaxContext = {
+                        source: elt,
+                        target: detail.target || elt,
+                        headers: { 'X-CSRF-Retry': '1' },
+                    };
+                    const swapOverride = elt.getAttribute('hx-swap');
+                    if (swapOverride) {
+                        ajaxContext.swap = swapOverride;
+                    }
+                    htmx.ajax(verb, requestPath, ajaxContext);
+                    return;
+                }
+            }
+            const container = document.getElementById('task_table_container');
+            if (container && !container.querySelector('.htmx-error-banner')) {
+                const banner = document.createElement('div');
+                banner.className = 'notification is-danger is-light py-2 px-4 mb-3 htmx-error-banner';
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'delete';
+                closeBtn.setAttribute('aria-label', 'Close error');
+                closeBtn.addEventListener('click', () => banner.remove());
+                banner.appendChild(closeBtn);
+                banner.appendChild(document.createTextNode('Request failed. Please refresh the page and try again.'));
+                container.prepend(banner);
             }
         });
 

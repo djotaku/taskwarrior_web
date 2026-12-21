@@ -10,12 +10,13 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from flask_login import LoginManager, UserMixin, login_required, login_user
 from flask_moment import Moment
 from flask_wtf import FlaskForm
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
 import jinja_partials
 from werkzeug.security import check_password_hash
 from wtforms import BooleanField, PasswordField, StringField, SubmitField
@@ -42,12 +43,40 @@ class User(UserMixin):
 
 app = Flask(__name__)
 app.config.from_file("secrets_config", load=json.load)
+app.config.setdefault("WTF_CSRF_TIME_LIMIT", None)
 csrf = CSRFProtect(app)
 moment = Moment(app)
 jinja_partials.register_extensions(app)
 login_manager = LoginManager()
 login_manager.login_view = "login"
 login_manager.init_app(app)
+
+
+@app.after_request
+def attach_csrf_header(response):
+    """Send a current CSRF token header on non-static responses so HTMX tabs stay in sync."""
+    if request.endpoint != "static" and app.config.get("WTF_CSRF_ENABLED", True):
+        response.headers.setdefault("X-CSRFToken", generate_csrf())
+    return response
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error: CSRFError):
+    response = make_response(error.description or "Invalid CSRF token.", 400)
+    if request.headers.get("HX-Request") == "true":
+        response.headers["X-CSRF-Error"] = "true"
+        response.headers["X-CSRFToken"] = generate_csrf()
+    return response
+
+
+@login_manager.unauthorized_handler
+def handle_unauthorized():
+    login_url = url_for("login", next=url_for("tasks"))
+    if request.headers.get("HX-Request") == "true":
+        response = make_response("", 200)
+        response.headers["HX-Redirect"] = login_url
+        return response
+    return redirect(url_for("login", next=request.full_path))
 
 
 @login_manager.user_loader
@@ -204,6 +233,7 @@ def login():
     if form.validate_on_submit():
         user = load_user(form.username.data)
         if verify_password(user.get_id(), form.password.data):
+            session.permanent = bool(form.remember_me.data)
             login_user(user, form.remember_me.data)
             next_ = request.args.get("next")
             if next_ is None or not next_.startswith("/"):

@@ -51,6 +51,7 @@
         <form
             id="new-task-form"
             hx-post="/tasks/create"
+            hx-include="#new-task-row input"
             hx-target="#task_table_container"
             hx-swap="innerHTML"
         >
