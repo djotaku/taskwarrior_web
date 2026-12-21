@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import json
 import math
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import (
@@ -10,6 +11,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_from_directory,
     session,
     url_for,
 )
@@ -55,7 +57,10 @@ login_manager.init_app(app)
 @app.after_request
 def attach_csrf_header(response):
     """Send a current CSRF token header on non-static responses so HTMX tabs stay in sync."""
-    if request.endpoint != "static" and app.config.get("WTF_CSRF_ENABLED", True):
+    if (
+        request.endpoint not in {"static", "favicon"}
+        and app.config.get("WTF_CSRF_ENABLED", True)
+    ):
         response.headers.setdefault("X-CSRFToken", generate_csrf())
     return response
 
@@ -219,6 +224,15 @@ def _render_tab_table(
         sort_by=sort_by,
         sort_dir=sort_dir,
         notice=notice,
+    )
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        Path(app.root_path) / "static",
+        "favicon.ico",
+        mimetype="image/vnd.microsoft.icon",
     )
 
 
