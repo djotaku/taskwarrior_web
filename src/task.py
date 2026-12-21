@@ -1,61 +1,90 @@
 import math
 import re
+import threading
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from taskchampion import Operations, Replica, Status, Tag
 
 TASK_DIR = "/root/.task/"
 COMPLETED_PAGE_SIZE = 20
+_REPLICA_LOCK = threading.RLock()
+EDITABLE_FIELDS: frozenset[str] = frozenset({"task", "project", "tags", "due_date"})
+
 
 def _new_replica() -> Replica:
     """Create a new Replica instance for the current thread."""
     return Replica.new_on_disk(TASK_DIR, False)
 
 
-def task_list_pending(due_date_start: datetime, due_date_end: datetime | None = None):
-    """Return a list of tasks. Will add more features to this eventually for the sake of DRY."""
-    replica = _new_replica()
-    tasks = []
-    task_dict = replica.all_tasks()
-    for uuid_ in task_dict:
-        task = replica.get_task(uuid_)
-        if task.get_status () == Status.Pending:  # ty:ignore[unresolved-attribute]
-            tasks.append(task)
-    filtered_tasks = [
-        task for task in tasks if task.get_due() is not None
-    ]  # filter out tasks without due dates
+def _parse_user_tags(tags: str | None) -> list[Tag]:
+    """Parse and validate whitespace-separated user tags, preserving order."""
+    if not tags or not tags.strip():
+        return []
+    seen: set[str] = set()
+    parsed: list[Tag] = []
+    for token in tags.split():
+        if token in seen:
+            continue
+        seen.add(token)
+        try:
+            tag_obj = Tag(token)
+        except ValueError as exc:
+            raise ValueError(f"Invalid tag: '{token}'") from exc
+        if hasattr(tag_obj, "is_user") and not tag_obj.is_user():
+            raise ValueError(f"Invalid tag: '{token}' is a reserved tag")
+        parsed.append(tag_obj)
+    return parsed
+
+
+def task_list_pending(
+    due_date_start: datetime | None, due_date_end: datetime | None = None
+):
+    """Return a list of pending tasks optionally filtered by due date range."""
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        tasks = []
+        task_dict = replica.all_tasks()
+        for uuid_ in task_dict:
+            loaded_task = replica.get_task(uuid_)
+            if (
+                loaded_task is not None
+                and loaded_task.get_status() == Status.Pending
+            ):
+                tasks.append(loaded_task)
     if due_date_start and due_date_end:
         return [
-            task
-            for task in filtered_tasks
-            if due_date_start <= task.get_due() < due_date_end
+            t
+            for t in tasks
+            if (due := t.get_due()) is not None and due_date_start <= due < due_date_end
         ]
     elif due_date_start:
         return [
-            task
-            for task in filtered_tasks
-            if task.get_due().year == due_date_start.year
-            and task.get_due().month == due_date_start.month
-            and task.get_due().day == due_date_start.day
+            t
+            for t in tasks
+            if (due := t.get_due()) is not None
+            and due.year == due_date_start.year
+            and due.month == due_date_start.month
+            and due.day == due_date_start.day
         ]
     else:
-       return tasks
+        return tasks
 
 
 def task_list_overdue():
-    replica = _new_replica()
-    tasks = []
-    task_dict = replica.all_tasks()
-    for uuid in task_dict:
-        task = replica.get_task(uuid)
-        if task.get_status () == Status.Pending:
-            tasks.append(task)
-    filtered_tasks = [
-        task for task in tasks if task.get_due() is not None
-    ]  # filter out tasks without due dates
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        tasks = []
+        task_dict = replica.all_tasks()
+        for task_uuid in task_dict:
+            loaded_task = replica.get_task(task_uuid)
+            if (
+                loaded_task is not None
+                and loaded_task.get_status() == Status.Pending
+            ):
+                tasks.append(loaded_task)
     present = datetime.now().astimezone()
-    return [task for task in filtered_tasks if task.get_due() < present]
+    return [t for t in tasks if (due := t.get_due()) is not None and due < present]
 
 
 def _parse_task_data_due(raw_due: str | None) -> datetime | None:
@@ -79,101 +108,155 @@ def task_list_completed(
     sort_dir: str | None = "asc",
 ) -> tuple[list, int, int]:
     """Return a single page of completed tasks, total count, and clamped page."""
-    replica = _new_replica()
-    completed_entries = []
-    for task_uuid in replica.all_task_uuids():
-        task_data = replica.get_task_data(task_uuid)
-        if task_data is not None and task_data.get("status") == "completed":
-            completed_entries.append((task_uuid, task_data))
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        completed_entries = []
+        for task_uuid in replica.all_task_uuids():
+            task_data = replica.get_task_data(task_uuid)
+            if task_data is not None and task_data.get("status") == "completed":
+                completed_entries.append((task_uuid, task_data))
 
-    total_count = len(completed_entries)
-    if total_count == 0:
-        return [], 0, 1
+        total_count = len(completed_entries)
+        if total_count == 0:
+            return [], 0, 1
 
-    sorted_entries = _sort_entries(
-        completed_entries,
-        sort_by,
-        sort_dir,
-        get_description=lambda entry: entry[1].get("description"),
-        get_project=lambda entry: entry[1].get("project"),
-        get_due=lambda entry: _parse_task_data_due(entry[1].get("due")),
-    )
+        sorted_entries = _sort_entries(
+            completed_entries,
+            sort_by,
+            sort_dir,
+            get_description=lambda entry: entry[1].get("description"),
+            get_project=lambda entry: entry[1].get("project"),
+            get_due=lambda entry: _parse_task_data_due(entry[1].get("due")),
+        )
 
-    effective_page_size = max(1, page_size)
-    total_pages = math.ceil(total_count / effective_page_size)
-    clamped_page = max(1, min(page, total_pages))
-    start = (clamped_page - 1) * effective_page_size
-    end = start + effective_page_size
+        effective_page_size = max(1, page_size)
+        total_pages = math.ceil(total_count / effective_page_size)
+        clamped_page = max(1, min(page, total_pages))
+        start = (clamped_page - 1) * effective_page_size
+        end = start + effective_page_size
 
-    tasks = []
-    for task_uuid, _ in sorted_entries[start:end]:
-        loaded_task = replica.get_task(task_uuid)
-        if loaded_task is not None:
-            tasks.append(loaded_task)
-    return tasks, total_count, clamped_page
+        tasks = []
+        for task_uuid, _ in sorted_entries[start:end]:
+            loaded_task = replica.get_task(task_uuid)
+            if loaded_task is not None:
+                tasks.append(loaded_task)
+        return tasks, total_count, clamped_page
 
 
 def mark_task_completed(task_uuid: str):
-    """Mark a task completed"""
-    replica = _new_replica()
-    our_task = replica.get_task(task_uuid)
-    operations = Operations()
-    our_task.set_status(Status.Completed, operations)
-    replica.commit_operations(operations)
+    """Mark a task completed."""
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        our_task = replica.get_task(task_uuid)
+        if our_task is None:
+            raise LookupError(f"Task not found: {task_uuid}")
+        operations = Operations()
+        our_task.set_status(Status.Completed, operations)
+        replica.commit_operations(operations)
 
 
-def add_task(task_description: str, task_project: str, tags: str, due_date: datetime):
-    replica = _new_replica()
-    tag_list = tags.split()
-    operations = Operations()
-    task_uuid = str(uuid.uuid4())
-    task = replica.create_task(task_uuid, operations)
-    task.set_description(task_description, operations)
-    task.set_entry(datetime.now(timezone.utc), operations)
-    task.set_due(due_date.astimezone(timezone.utc), operations)
-    task.set_value("project", task_project, operations)
-    task.set_status(Status.Pending, operations)
-    for tag in tag_list:
-        this_tag = Tag(tag)
-        task.add_tag(this_tag, operations)
-    replica.commit_operations(operations)
+def add_task(
+    task_description: str,
+    task_project: str | None = None,
+    tags: str | None = None,
+    due_date: datetime | None = None,
+) -> str:
+    """Create a new pending task with a required description and optional metadata."""
+    cleaned_description = task_description.strip()
+    if not cleaned_description:
+        raise ValueError("Task description is required.")
+    parsed_tags = _parse_user_tags(tags)
+    cleaned_project = (task_project or "").strip()
+
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        operations = Operations()
+        task_uuid = str(uuid.uuid4())
+        new_task = replica.create_task(task_uuid, operations)
+        new_task.set_description(cleaned_description, operations)
+        new_task.set_entry(datetime.now(timezone.utc), operations)
+        if due_date is not None:
+            new_task.set_due(due_date.astimezone(timezone.utc), operations)
+        if cleaned_project:
+            new_task.set_value("project", cleaned_project, operations)
+        new_task.set_status(Status.Pending, operations)
+        for this_tag in parsed_tags:
+            new_task.add_tag(this_tag, operations)
+        replica.commit_operations(operations)
+        return task_uuid
 
 
 def mark_task_incomplete(task_uuid: str):
-    replica = _new_replica()
-    our_task = replica.get_task(task_uuid)
-    operations = Operations()
-    our_task.set_status(Status.Pending, operations)
-    replica.commit_operations(operations)
+    """Mark a completed task pending again."""
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        our_task = replica.get_task(task_uuid)
+        if our_task is None:
+            raise LookupError(f"Task not found: {task_uuid}")
+        operations = Operations()
+        our_task.set_status(Status.Pending, operations)
+        replica.commit_operations(operations)
 
 
 def get_task(task_uuid: str):
-    """Gets a task from taskwarrior.
-
-    Currently only used when getting a task for modification.
-    """
-    replica = _new_replica()
-    return replica.get_task(task_uuid)
+    """Get a single task by UUID."""
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        return replica.get_task(task_uuid)
 
 
-def modify_task(
-    task_description: str,
-    task_project: str,
-    tags: str,
-    due_date: datetime,
-    task_uuid: str,
+def update_task_field(
+    task_uuid: str, field: str, value: str | datetime | None
 ):
-    replica = _new_replica()
-    operations = Operations()
-    tag_list = tags.split()
-    task_to_modify = replica.get_task(task_uuid)
-    task_to_modify.set_description(task_description, operations)
-    task_to_modify.set_due(due_date.astimezone(timezone.utc), operations)
-    task_to_modify.set_value("project", task_project, operations)
-    for tag in tag_list:
-        this_tag = Tag(tag)
-        task_to_modify.add_tag(this_tag, operations)
-    replica.commit_operations(operations)
+    """Update a single editable field on an existing task and return the updated task."""
+    if field not in EDITABLE_FIELDS:
+        raise ValueError(f"Unsupported field: {field}")
+
+    cleaned_description = ""
+    cleaned_project = ""
+    parsed_tags: list[Tag] = []
+
+    if field == "task":
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Task description is required.")
+        cleaned_description = value.strip()
+    elif field == "project":
+        cleaned_project = value.strip() if isinstance(value, str) else ""
+    elif field == "tags":
+        parsed_tags = _parse_user_tags(value if isinstance(value, str) else None)
+    elif field == "due_date":
+        if value is not None and not isinstance(value, datetime):
+            raise ValueError("Due date must be a datetime or None.")
+
+    with _REPLICA_LOCK:
+        replica = _new_replica()
+        task_to_modify = replica.get_task(task_uuid)
+        if task_to_modify is None:
+            raise LookupError(f"Task not found: {task_uuid}")
+        operations = Operations()
+        if field == "task":
+            task_to_modify.set_description(cleaned_description, operations)
+        elif field == "project":
+            task_to_modify.set_value("project", cleaned_project or None, operations)
+        elif field == "tags":
+            existing_user_tags = {
+                str(t): t for t in (task_to_modify.get_tags() or []) if t.is_user()
+            }
+            desired_user_tags = {str(t): t for t in parsed_tags}
+            for tag_name, tag_obj in existing_user_tags.items():
+                if tag_name not in desired_user_tags:
+                    task_to_modify.remove_tag(tag_obj, operations)
+            for tag_name, tag_obj in desired_user_tags.items():
+                if tag_name not in existing_user_tags:
+                    task_to_modify.add_tag(tag_obj, operations)
+        elif field == "due_date":
+            assert value is None or isinstance(value, datetime)
+            task_to_modify.set_due(
+                value.astimezone(timezone.utc) if value is not None else None,
+                operations,
+            )
+        replica.commit_operations(operations)
+        return replica.get_task(task_uuid)
 
 
 def _alphanumeric_key(value: str) -> list[tuple[int, int | str]]:

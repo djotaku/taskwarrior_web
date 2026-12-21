@@ -3,27 +3,59 @@
 {% set page = page | default(1) %}
 {% set total_pages = total_pages | default(1) %}
 {% set total_count = total_count | default(tasks | length) %}
+{% set notice = notice | default(None) %}
 {% set sort_query = "&sort_by=" ~ sort_by ~ "&sort_dir=" ~ sort_dir if sort_by else "" %}
-{% macro sort_header(col_key, label, tab, sort_by, sort_dir) %}
+{% macro sort_button(col_key, label, tab, sort_by, sort_dir) %}
     {% set next_dir = "desc" if (sort_by == col_key and sort_dir == "asc") else "asc" %}
+    <button
+        type="button"
+        class="button is-small {{ 'is-primary' if sort_by == col_key else 'is-light' }}"
+        hx-trigger="click"
+        hx-target="#task_table_container"
+        hx-get="/{{ tab }}?sort_by={{ col_key }}&sort_dir={{ next_dir }}"
+    >
+        {{ label }}
+        {% if sort_by == col_key %}
+            {{ "▲" if sort_dir == "asc" else "▼" }}
+        {% else %}
+            ↕
+        {% endif %}
+    </button>
+{% endmacro %}
+{% macro sort_header(col_key, label, tab, sort_by, sort_dir) %}
     <th>
-        <button
-            type="button"
-            class="button is-small {{ 'is-primary' if sort_by == col_key else 'is-light' }}"
-            hx-trigger="click"
-            hx-target="#task_table_container"
-            hx-get="/{{ tab }}?sort_by={{ col_key }}&sort_dir={{ next_dir }}"
-        >
-            {{ label }}
-            {% if sort_by == col_key %}
-                {{ "▲" if sort_dir == "asc" else "▼" }}
-            {% else %}
-                ↕
-            {% endif %}
-        </button>
+        {{ sort_button(col_key, label, tab, sort_by, sort_dir) }}
     </th>
 {% endmacro %}
-<table class="table is-striped" id="task_table">
+{% if notice %}
+<div class="notification is-info is-light py-2 px-4 mb-3">
+    <button type="button" class="delete" aria-label="Close notification" onclick="this.parentElement.remove()"></button>
+    {{ notice }}
+</div>
+{% endif %}
+<div class="level task-toolbar mb-3">
+    <div class="level-left">
+        <button
+            type="button"
+            id="add-task-btn"
+            class="button is-primary"
+            hx-get="/tasks/new-row?tab={{ tab }}&page={{ page }}{{ sort_query }}"
+            hx-target="#task_table tbody"
+            hx-swap="afterbegin"
+        >
+            + Add Task
+        </button>
+    </div>
+    <div class="level-right is-hidden-tablet">
+        <div class="mobile-sort-bar" role="group" aria-label="Sort tasks">
+            <span class="mobile-sort-label">Sort:</span>
+            {{ sort_button("task", "Task", tab, sort_by, sort_dir) }}
+            {{ sort_button("project", "Project", tab, sort_by, sort_dir) }}
+            {{ sort_button("due_date", "Due Date", tab, sort_by, sort_dir) }}
+        </div>
+    </div>
+</div>
+<table class="table is-striped is-fullwidth" id="task_table">
         <thead>
         <tr>
             {{ sort_header("task", "Task", tab, sort_by, sort_dir) }}
@@ -31,37 +63,22 @@
             <th>Tags</th>
             {{ sort_header("due_date", "Due Date", tab, sort_by, sort_dir) }}
             <th></th>
-            <th></th>
         </tr>
         </thead>
         <tbody>
         {% for task in tasks %}
             <tr>
-                <td>{{ task.get_description() }}</td>
-                <td>{{ task.get_value("project") }}</td>
-                <td>{% if task.get_tags() %}
-                    {% for tag in task.get_tags() %}
-                        {% if tag.is_user() %}
-                        {{ tag }},
-                        {% endif %}
-                    {% endfor %}
-                {% endif %}
-                </td>
-            {% if task.get_due() %}
-                <td>{{ moment(task.get_due()).format('LLL') }}</td>
-            {% else %}
-            <td>No Due Date Set</td>
-            {% endif %}
-                <td>
-                    <button class="button is-green" hx-trigger="click" hx-target="#add_task" hx-post="/modify_task?task_id={{ task.get_uuid() }}" >Modify</button>
-                </td>
-                <td>
+                {{ render_partial('partials/task_cell.html', task=task, field='task', tab=tab, page=page, sort_by=sort_by, sort_dir=sort_dir) }}
+                {{ render_partial('partials/task_cell.html', task=task, field='project', tab=tab, page=page, sort_by=sort_by, sort_dir=sort_dir) }}
+                {{ render_partial('partials/task_cell.html', task=task, field='tags', tab=tab, page=page, sort_by=sort_by, sort_dir=sort_dir) }}
+                {{ render_partial('partials/task_cell.html', task=task, field='due_date', tab=tab, page=page, sort_by=sort_by, sort_dir=sort_dir) }}
+                <td class="task-action-cell">
                     {% if tab == "completed" %}
-                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
+                    <button class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}&page={{ page }}{{ sort_query }}"> Change Status to Incomplete
                     </button>
                     {% else %}
-                    <button class="button is-blue" hx-trigger="click" hx-target="#task_table_container"
+                    <button class="button is-blue task-status-btn" hx-trigger="click" hx-target="#task_table_container"
                             hx-post="/{{ tab }}?task_id={{ task.get_uuid() }}{{ sort_query }}"> Mark Completed
                     </button>
                     {% endif %}
@@ -71,7 +88,7 @@
         </tbody>
 </table>
 {% if tab == "completed" and total_pages > 1 %}
-<nav class="is-flex is-justify-content-center is-align-items-center mt-4" role="navigation" aria-label="Completed tasks pagination">
+<nav class="completed-pagination is-flex is-justify-content-center is-align-items-center mt-4" role="navigation" aria-label="Completed tasks pagination">
     <div class="buttons has-addons mb-0">
         <button
             type="button"

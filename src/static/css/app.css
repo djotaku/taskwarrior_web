@@ -1,0 +1,302 @@
+.editable-cell {
+    padding: 0.25rem 0.5rem;
+    vertical-align: middle;
+}
+
+.editable-cell-trigger {
+    display: block;
+    width: 100%;
+    min-height: 2rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.editable-cell-trigger:hover,
+.editable-cell-trigger:focus {
+    background-color: #f5f5f5;
+    border-color: #dbdbdb;
+    outline: none;
+}
+
+.inline-edit-cell {
+    vertical-align: middle;
+}
+
+.inline-edit-form .field.has-addons {
+    margin-bottom: 0;
+}
+
+.new-task-row {
+    background-color: #effaf5 !important;
+}
+
+.new-task-row td {
+    vertical-align: middle;
+}
+
+.login-container {
+    max-width: 440px;
+}
+
+.login-section .checkbox {
+    width: 1.1rem;
+    height: 1.1rem;
+    vertical-align: middle;
+}
+
+@media screen and (max-width: 768px) {
+    .hero .hero-body {
+        padding: 1rem 0.9rem;
+    }
+
+    .hero .title {
+        font-size: 1.5rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .hero .subtitle {
+        font-size: 0.95rem;
+    }
+
+    section.section {
+        padding: 1rem 0.75rem;
+    }
+
+    .task-tabs {
+        margin-bottom: 0.9rem;
+        overflow: visible;
+    }
+
+    .task-tabs ul {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        border-bottom: none;
+        justify-content: flex-start;
+    }
+
+    .task-tabs li {
+        margin-left: 0 !important;
+        flex: 1 1 auto;
+    }
+
+    .task-tabs li a,
+    .task-tabs li:first-child a,
+    .task-tabs li:last-child a {
+        border-radius: 9999px !important;
+        min-height: 44px;
+        padding: 0.45rem 0.8rem;
+        font-size: 0.95rem;
+        justify-content: center;
+    }
+
+    #task_table_container {
+        overflow-x: visible;
+    }
+
+    .task-toolbar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+        margin-bottom: 0.9rem !important;
+    }
+
+    .task-toolbar .level-left,
+    .task-toolbar .level-right {
+        margin: 0;
+        width: 100%;
+    }
+
+    #add-task-btn {
+        width: 100%;
+        min-height: 44px;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .mobile-sort-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        width: 100%;
+    }
+
+    .mobile-sort-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #4a4a4a;
+        margin-right: 0.15rem;
+    }
+
+    .mobile-sort-bar .button {
+        min-height: 40px;
+        height: auto;
+        font-size: 0.9rem;
+        flex: 1 1 auto;
+    }
+
+    #task_table,
+    #task_table tbody {
+        display: block;
+        width: 100%;
+        background: transparent;
+    }
+
+    #task_table thead {
+        display: none;
+    }
+
+    #task_table tbody tr {
+        display: block;
+        width: 100%;
+        background-color: #ffffff !important;
+        border: 1px solid #dbdbdb;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(10, 10, 10, 0.06);
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 0.9rem;
+    }
+
+    #task_table tbody tr.new-task-row {
+        background-color: #effaf5 !important;
+        border: 2px solid #48c78e;
+    }
+
+    #task_table tbody td {
+        display: block;
+        width: 100%;
+        border: none;
+        padding: 0.35rem 0;
+    }
+
+    #task_table tbody td[data-label]:not(.task-action-cell)::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #7a7a7a;
+        margin-bottom: 0.2rem;
+    }
+
+    #task_table .editable-cell-trigger {
+        min-height: 44px;
+        padding: 0.55rem 0.7rem;
+        font-size: 1rem;
+        line-height: 1.4;
+        border: 1px solid #e8e8e8;
+        background-color: #fafafa;
+        border-radius: 6px;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    #task_table td[data-field="task"] .editable-cell-trigger {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #1f2937;
+    }
+
+    #task_table .tag {
+        font-size: 0.9rem;
+        height: auto;
+        padding: 0.25rem 0.6rem;
+        margin-bottom: 0.2rem;
+    }
+
+    #task_table .input {
+        font-size: 1rem;
+        min-height: 44px;
+        height: auto;
+        padding: 0.5rem 0.7rem;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    #task_table .inline-edit-form .field.has-addons {
+        flex-wrap: nowrap;
+        width: 100%;
+    }
+
+    #task_table .inline-edit-form .control.is-expanded {
+        min-width: 0;
+    }
+
+    #task_table .inline-edit-form .button {
+        min-height: 44px;
+        min-width: 44px;
+        height: auto;
+        font-size: 1rem;
+        padding: 0 0.75rem;
+    }
+
+    #task_table .help {
+        font-size: 0.9rem;
+    }
+
+    #task_table tbody td.task-action-cell {
+        margin-top: 0.5rem;
+        padding-top: 0.65rem;
+        border-top: 1px solid #ececec;
+    }
+
+    #task_table tbody td.task-action-cell .task-status-btn {
+        width: 100%;
+        min-height: 44px;
+        height: auto;
+        white-space: normal;
+        font-size: 1rem;
+    }
+
+    #new-task-row td.task-action-cell .buttons {
+        display: flex;
+        gap: 0.5rem;
+        width: 100%;
+    }
+
+    #new-task-row td.task-action-cell .buttons .button {
+        flex: 1 1 0;
+        min-height: 44px;
+        height: auto;
+        font-size: 1rem;
+        margin: 0;
+    }
+
+    .completed-pagination {
+        width: 100%;
+    }
+
+    .completed-pagination .buttons.has-addons {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.35rem;
+        width: 100%;
+    }
+
+    .completed-pagination .buttons.has-addons .button {
+        min-height: 40px;
+        height: auto;
+        font-size: 0.9rem;
+        border-radius: 6px !important;
+        margin: 0 !important;
+    }
+
+    .login-section .input,
+    .login-section .button {
+        font-size: 1rem;
+        min-height: 44px;
+        height: auto;
+    }
+
+    .login-section .button {
+        width: 100%;
+    }
+}

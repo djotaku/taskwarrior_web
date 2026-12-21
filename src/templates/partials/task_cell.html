@@ -1,0 +1,43 @@
+{% set labels = {"task": "Task", "project": "Project", "tags": "Tags", "due_date": "Due Date"} %}
+{% set label = labels[field] %}
+{% set sort_query = "&sort_by=" ~ sort_by ~ "&sort_dir=" ~ sort_dir if sort_by else "" %}
+{% set ctx_query = "tab=" ~ tab ~ "&page=" ~ page ~ sort_query %}
+<td data-label="{{ label }}" class="editable-cell" data-field="{{ field }}">
+    <button
+        type="button"
+        class="editable-cell-trigger"
+        hx-get="/tasks/{{ task.get_uuid() }}/edit/{{ field }}?{{ ctx_query }}"
+        hx-target="closest td"
+        hx-swap="outerHTML"
+        aria-label="Edit {{ label }}"
+    >
+        {% if field == "task" %}
+            {{ task.get_description() }}
+        {% elif field == "project" %}
+            {% if task.get_value("project") %}
+                {{ task.get_value("project") }}
+            {% else %}
+                <span class="has-text-grey-light">—</span>
+            {% endif %}
+        {% elif field == "tags" %}
+            {% set ns = namespace(has_tags=false) %}
+            {% if task.get_tags() %}
+                {% for tag in task.get_tags() %}
+                    {% if tag.is_user() %}
+                        {% set ns.has_tags = true %}
+                        <span class="tag is-light mr-1">{{ tag }}</span>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+            {% if not ns.has_tags %}
+                <span class="has-text-grey-light">—</span>
+            {% endif %}
+        {% elif field == "due_date" %}
+            {% if task.get_due() %}
+                {{ moment(task.get_due()).format('LLL') }}
+            {% else %}
+                <span class="has-text-grey-light">No Due Date Set</span>
+            {% endif %}
+        {% endif %}
+    </button>
+</td>

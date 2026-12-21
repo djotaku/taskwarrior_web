@@ -1,0 +1,69 @@
+<tr id="new-task-row" class="new-task-row">
+    <td data-label="Task">
+        <input
+            class="input is-small{% if error %} is-danger{% endif %}"
+            type="text"
+            name="task"
+            form="new-task-form"
+            value="{{ values.task }}"
+            placeholder="Task description"
+            aria-label="Task"
+            required
+            autofocus
+        >
+        {% if error %}
+            <p class="help is-danger">{{ error }}</p>
+        {% endif %}
+    </td>
+    <td data-label="Project">
+        <input
+            class="input is-small"
+            type="text"
+            name="project"
+            form="new-task-form"
+            value="{{ values.project }}"
+            placeholder="Project (optional)"
+            aria-label="Project"
+        >
+    </td>
+    <td data-label="Tags">
+        <input
+            class="input is-small"
+            type="text"
+            name="tags"
+            form="new-task-form"
+            value="{{ values.tags }}"
+            placeholder="Tags (space-separated)"
+            aria-label="Tags"
+        >
+    </td>
+    <td data-label="Due Date">
+        <input
+            class="input is-small"
+            type="datetime-local"
+            name="due_date"
+            form="new-task-form"
+            value="{{ values.due_date }}"
+            aria-label="Due Date"
+        >
+    </td>
+    <td data-label="Actions" class="task-action-cell">
+        <form
+            id="new-task-form"
+            hx-post="/tasks/create"
+            hx-target="#task_table_container"
+            hx-swap="innerHTML"
+        >
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="hidden" name="page" value="{{ page }}">
+            {% if sort_by %}
+                <input type="hidden" name="sort_by" value="{{ sort_by }}">
+                <input type="hidden" name="sort_dir" value="{{ sort_dir }}">
+            {% endif %}
+            <div class="buttons are-small mb-0">
+                <button type="submit" class="button is-small is-success">Save</button>
+                <button type="button" class="button is-small is-light" onclick="this.closest('tr').remove()">Cancel</button>
+            </div>
+        </form>
+    </td>
+</tr>

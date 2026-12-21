@@ -1,0 +1,54 @@
+{% set labels = {"task": "Task", "project": "Project", "tags": "Tags", "due_date": "Due Date"} %}
+{% set label = labels[field] %}
+{% set sort_query = "&sort_by=" ~ sort_by ~ "&sort_dir=" ~ sort_dir if sort_by else "" %}
+{% set ctx_query = "tab=" ~ tab ~ "&page=" ~ page ~ sort_query %}
+{% set placeholders = {"task": "Task description", "project": "Project (optional)", "tags": "Tags (space-separated)", "due_date": ""} %}
+<td data-label="{{ label }}" class="inline-edit-cell" data-field="{{ field }}">
+    <form
+        class="inline-edit-form"
+        hx-post="/tasks/{{ task.get_uuid() }}/edit/{{ field }}"
+        hx-target="closest td"
+        hx-swap="outerHTML"
+    >
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input type="hidden" name="page" value="{{ page }}">
+        {% if sort_by %}
+            <input type="hidden" name="sort_by" value="{{ sort_by }}">
+            <input type="hidden" name="sort_dir" value="{{ sort_dir }}">
+        {% endif %}
+        <div class="field has-addons">
+            <div class="control is-expanded">
+                <input
+                    class="input is-small{% if error %} is-danger{% endif %}"
+                    type="{{ 'datetime-local' if field == 'due_date' else 'text' }}"
+                    name="value"
+                    value="{{ value }}"
+                    aria-label="{{ label }}"
+                    {% if placeholders[field] %}placeholder="{{ placeholders[field] }}"{% endif %}
+                    {% if field == 'task' %}required{% endif %}
+                    autofocus
+                >
+            </div>
+            <div class="control">
+                <button
+                    type="submit"
+                    class="button is-small is-success"
+                    aria-label="Save {{ label }}"
+                >✓</button>
+            </div>
+            <div class="control">
+                <button
+                    type="button"
+                    class="button is-small is-light inline-cancel-btn"
+                    hx-get="/tasks/{{ task.get_uuid() }}/cell/{{ field }}?{{ ctx_query }}"
+                    hx-target="closest td"
+                    hx-swap="outerHTML"
+                    aria-label="Cancel edit"
+                >✕</button>
+            </div>
+        </div>
+        {% if error %}
+            <p class="help is-danger">{{ error }}</p>
+        {% endif %}
+    </form>
+</td>
