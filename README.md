@@ -66,10 +66,13 @@ I switched to basing the image on Fedora because Debian didn't have the right ta
 You might run the container like this: (copy your .taskrc from your computer to the server)
 
 ```bash
+
+# replace the version number with the latest release version. For example, as of 20 Dec 2026 you would use djotaku/taskwarrior_web:2.8.4 instead of 2.3
+
 podman run -d \
           --name=taskwarrior_web -e TZ=America/New_York  -v ./taskrc:/root/.taskrc:z \
                             -v ./secrets_config:/taskwarrior_web/src/secrets_config:Z -v taskwarrior_web_tasks_v3:/root/.task \
-                            -p 8000:8000  --network podman djotaku/taskwarrior_web:2.3
+                            -p 8000:8000  --network podman djotaku/taskwarrior_web:2.3 
 
 ```
 
