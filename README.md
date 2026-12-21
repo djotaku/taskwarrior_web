@@ -172,3 +172,4 @@ All code and releases through 16 April were 100% created by me. No AI usage.
 
 - Commit to fix bug where dates would disappear when marking a task completed - AI assisted coding to find the bug and place it in the code. (17 Dec 2026)
 - Commit to add column sorting - AI assisted coding (17 Dec 2026)
+- Commit to changed the UI to be responsive (for mobile devices) - 100% AI. I have never quite understood the CSS necessary to do that (20 Dec 2026)
